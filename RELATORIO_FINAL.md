@@ -1,4 +1,4 @@
-# Relatório final — BodyDash 1.0.0
+# Relatório final — BodyDash 1.1.0
 
 Conforme pedido pelo prompt mestre, o relatório separa o que foi
 **validado**, o que é **experimental**, o que **não foi implementado** e as
@@ -11,10 +11,10 @@ Conforme pedido pelo prompt mestre, o relatório separa o que foi
 Verificado automaticamente, de forma reprodutível, sem webcam, tela, GPU ou
 internet.
 
-### Suíte de testes — 200 testes, ~25 s
+### Suíte de testes — 206 testes, ~25 s
 
 ```
-pytest -q     →  200 passed
+pytest -q     →  206 passed
 ```
 
 | Área | O que ficou provado |
@@ -45,7 +45,7 @@ python -m bodydash.tools.simulate --levels
 Também validado com a locomoção experimental ligada (velocidade real de
 21 m/s): 0 seeds com dano.
 
-### Smoke test ponta a ponta — 32/32
+### Smoke test ponta a ponta — 44/44
 
 `python -m bodydash.tools.smoke` constrói o aplicativo **real**
 (renderizando *offscreen*, com corpo sintético) e percorre exatamente o
@@ -58,16 +58,34 @@ resultados → histórico + gráficos → fechar e reabrir sem perder dados →
 recalibração
 ```
 
-### Empacotamento
+### Câmera — seleção e imagem na tela
 
-O `.spec` do PyInstaller foi **executado de verdade** e o binário gerado foi
-testado:
+Coberto pelo smoke test (44/44), com provedor de pose sintético que também
+produz uma imagem de câmera:
 
 ```
---selftest      → backend de pose criado, inferência real executada
---smoke-frames  → 300 quadros, chega à seleção de perfil
-tamanho         → 480 MB (era 920 MB antes de excluir JAX/SciPy/TensorFlow)
+tela de câmera abre, lista opções e mostra a imagem ao vivo
+trocar de câmera aplica na hora e reinicia o pipeline
+a textura recebe pixels de verdade (320x240)
+a miniatura aparece durante a partida, respeita o canto escolhido,
+  pode ser desligada e some fora do jogo
 ```
+
+### Empacotamento — o `.exe` foi gerado e executado
+
+```
+dist/BodyDash/BodyDash.exe → PE32+ x86-64, GUI, 455 MB
+--diagnose      → Windows 10 / Python 3.11.13 / panda3d 1.10.16 /
+                  mediapipe 0.10.21 / cv2 4.11.0 / pesos de pose presentes
+--selftest      → backend de pose criado, inferência real executada,
+                  17 efeitos sonoros gerados
+--smoke-frames  → 600 quadros do jogo dentro do binário
+```
+
+Gerado por `build/build_windows_from_linux.sh`, que monta um ambiente
+Windows real (CPython 3.11 de Windows + wheels `win_amd64`) sob Wine e roda
+o PyInstaller ali dentro — não é cross-compile fingido, é o PyInstaller
+fazendo o trabalho normal dele num Python de Windows.
 
 ---
 
@@ -106,25 +124,18 @@ Decisões de escopo tomadas por mim:
 
 ## 4. Limitações conhecidas
 
-### A build Windows não pôde ser gerada aqui — e por quê
+### O binário foi gerado sob Wine, não em Windows
 
-**Esta é a limitação mais importante do entregável.** O desenvolvimento
-ocorreu num contêiner Linux. Não existe forma confiável de produzir um
-`.exe` do PyInstaller para Windows a partir do Linux (o *bootloader* e as
-DLLs são específicos da plataforma).
+O `.exe` entregue é um PE32+ produzido pelo PyInstaller rodando num CPython
+de Windows **sob Wine**, e validado ali (`--selftest` e 600 quadros de jogo).
+Isso é muito mais forte do que "o script está pronto", mas não é idêntico a
+compilar numa máquina Windows: o Wine não é o Windows. O que ainda pode
+diferir na máquina real é sobretudo o que depende de driver e de hardware —
+abertura da webcam por DirectShow/MSMF, OpenGL da GPU, áudio e tela cheia.
 
-O que foi feito no lugar:
-
-- o `.spec` foi **executado de verdade** e corrigido até funcionar — foi
-  assim que apareceram o problema do ponto de entrada com imports
-  relativos, a falta dos dados do MediaPipe e os 450 MB de JAX/SciPy;
-- o binário resultante foi **executado e testado** (`--selftest` roda uma
-  inferência de pose real);
-- `build\build.bat` roda testes e smoke **antes** de empacotar, então um
-  build que passe já vem validado.
-
-**O que resta para você:** rodar `build\build.bat` numa máquina Windows com
-Python 3.11. Deve ser uma única execução, sem edição de arquivos.
+Se quiser um binário produzido em Windows nativo, `build\build.bat` faz
+exatamente isso a partir do mesmo `.spec`, e roda testes e smoke antes de
+empacotar.
 
 ### O que nenhum teste automatizado cobre
 
@@ -156,7 +167,7 @@ O roteiro de teste manual de 12 passos está em TROUBLESHOOTING.md.
 | `mediapipe` fixado em `<0.10.30` | É a última linha que embute os pesos de pose na *wheel*, garantindo funcionamento offline. Ver ARCHITECTURE.md. |
 | Bundle de 480 MB | MediaPipe + OpenCV + Panda3D. Já reduzido de 920 MB. |
 | Interface só em português | Não há sistema de i18n; as strings estão embutidas. |
-| Acentos dependem de fonte do sistema | Se nenhuma TrueType for encontrada, os acentos são removidos automaticamente. No Windows a Segoe UI sempre existe. |
+| Uma câmera por vez | Trocar de câmera reinicia o pipeline de pose; não há preview simultâneo de várias webcams. O preview mostra a câmera **ativa**. |
 
 ---
 
@@ -182,6 +193,23 @@ Vale registrar, porque mostram o que as ferramentas de validação pegaram:
    mostrava a instrução de um só.
 7. **Ordem de encerramento.** A tarefa do jogo continuava rodando depois do
    banco ser fechado, gerando exceção no fim da sessão.
+8. **O Panda3D recusa caminhos do Windows.** A barra invertida é escape na
+   sintaxe de caminhos dele, então `C:\Windows\Fonts\segoeui.ttf` nunca
+   carrega. Isso derrubava silenciosamente a fonte com acentos — a interface
+   é toda em português — e derrubaria também os efeitos sonoros e as imagens
+   dos gráficos, que ficam na pasta de dados do jogador. **Só apareceu ao
+   rodar o `.exe` de verdade**; no Linux o caminho não tem barra invertida e
+   o bug fica invisível. Corrigido em `app/panda_paths.py`, com teste que
+   falha se alguém adicionar uma carga de disco sem a conversão. A fonte
+   passou a ir embutida no pacote, para não depender das fontes da máquina.
+9. **O agachamento pulava sob o jogador.** Quem ficava agachado via o
+   personagem levantar e abaixar, porque cada evento repetido de SQUAT era
+   ignorado em vez de segurar a pose.
+10. **Perder o rastreamento adiantava as fases por tempo.** A contagem
+   regressiva de retomada era queimada no relógio da partida, então sumir da
+   frente da câmera aproximava a vitória numa fase por tempo.
+11. **A piscada de invulnerabilidade avançava três vezes por quadro**, uma
+   por vida desenhada.
 
 ---
 
@@ -201,5 +229,7 @@ Vale registrar, porque mostram o que as ferramentas de validação pegaram:
 | Histórico e gráficos | ✅ validado |
 | Persistência após reabrir | ✅ validado |
 | Recalibração | ✅ validado |
-| Build Windows de ponta a ponta | ⚠️ **script pronto e `.spec` validado por execução real; falta rodar em Windows** |
-| A IA testar, diagnosticar e corrigir antes de declarar pronto | ✅ 200 testes, 32 verificações ponta a ponta, 20 seeds de autopilot, 7 bugs encontrados e corrigidos |
+| Build Windows de ponta a ponta | ✅ **`BodyDash.exe` gerado e executado** (`--selftest` + 600 quadros); produzido sob Wine, não em Windows nativo |
+| Seleção de câmera | ✅ validado (tela dedicada, troca em tempo real) |
+| Imagem da câmera na tela | ✅ validado (miniatura configurável + preview na calibração) |
+| A IA testar, diagnosticar e corrigir antes de declarar pronto | ✅ 206 testes, 44 verificações ponta a ponta, 20 seeds de autopilot, 11 bugs encontrados e corrigidos |
