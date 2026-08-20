@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bodydash"
+version = "1.0.0"
+description = "Webcam controlled first-person endless runner for Windows"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "panda3d>=1.10.14",
+    "mediapipe>=0.10.9",
+    "opencv-python>=4.9.0",
+    "numpy>=1.24,<2.0",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4", "pytest-cov", "pyinstaller>=6.3"]
+
+[project.scripts]
+bodydash = "bodydash.app.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"bodydash" = ["assets/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

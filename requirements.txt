@@ -1,0 +1,12 @@
+# Runtime dependencies for BodyDash.
+#
+# mediapipe is pinned below 0.10.30 on purpose: that line still ships the
+# legacy `mediapipe.solutions.pose` API *and* the pose weights inside the
+# wheel, so the game works with no internet access at all.  Newer releases
+# only expose the Tasks API and need an external .task model, which
+# scripts/fetch_model.py can download once (see BUILD.md).
+panda3d>=1.10.14,<1.11
+mediapipe>=0.10.9,<0.10.30
+opencv-python>=4.8,<4.11
+numpy>=1.24,<2.0
+matplotlib>=3.7,<4.0
