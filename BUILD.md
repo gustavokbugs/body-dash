@@ -25,6 +25,38 @@ instalador e sem dependências no sistema (~480 MB, ~180 MB compactada).
 | 5 | `python -m bodydash.tools.smoke` |
 | 6 | `pyinstaller build\bodydash.spec` |
 
+## Gerar o `.exe` a partir do Linux
+
+O PyInstaller **não faz cross-compile**: ele inspeciona o interpretador em
+execução para decidir o que empacotar. Então, em vez de fingir que dá, o
+script abaixo monta um ambiente Windows de verdade e roda o PyInstaller
+dentro dele:
+
+```bash
+sudo apt-get install -y wine64 xvfb
+build/build_windows_from_linux.sh
+```
+
+O que ele faz:
+
+1. baixa um **CPython 3.11 real de Windows** (python-build-standalone);
+2. baixa as wheels `win_amd64` do PyPI (`pip download --platform win_amd64`);
+3. instala essas wheels no interpretador Windows, sob **Wine**;
+4. roda o PyInstaller normalmente ali dentro;
+5. **valida o binário**: executa `BodyDash.exe --selftest` e roda 600
+   quadros do jogo com `--fake-pose --headless`.
+
+O resultado é um PE32+ x86-64 idêntico ao que sairia de uma máquina
+Windows — foi assim que a build entregue neste repositório foi produzida.
+
+Duas armadilhas que o script já contorna:
+
+- redirecionar a saída do Wine direto para um arquivo faz o CPython morrer
+  com `init_sys_streams: can't initialize sys standard streams`; use pipe;
+- o Panda3D recusa caminhos do Windows (a barra invertida é escape), o que
+  quebra fonte, sons e gráficos no build congelado. Ver
+  `src/bodydash/app/panda_paths.py` e o teste que guarda essa regra.
+
 ## Build manual
 
 ```bat
