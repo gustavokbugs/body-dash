@@ -2,6 +2,40 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [1.1.0] — 2026-08-20
+
+Renomeado de FitRunner para **BodyDash**.
+
+### Adicionado
+
+- **Tela Câmera** (menu e configurações): lista as webcams detectadas,
+  marca a que o jogo considera melhor, permite trocar em tempo real e
+  mostra o enquadramento ao vivo com o esqueleto sobreposto.
+- **Imagem da câmera durante o jogo**, em miniatura no canto. Tamanho
+  (desligada/pequena/média/grande), canto e esqueleto configuráveis.
+- Preview ao vivo também na tela de calibração.
+- `build/build_windows_from_linux.sh`: gera e valida o `.exe` a partir do
+  Linux, usando um CPython de Windows sob Wine.
+- `bodydash.tools.screenshots`: regenera as capturas da documentação pelo
+  renderizador offscreen, com o mesmo caminho de código do jogo.
+- Fonte DejaVuSans embutida no pacote.
+
+### Corrigido
+
+- **Carregamento de arquivos no Windows.** O Panda3D não aceita caminhos do
+  sistema operacional: `C:\Windows\Fonts\segoeui.ttf` é recusado porque a
+  barra invertida é escape. Isso derrubava silenciosamente a fonte com
+  acentos — a interface é toda em português — e derrubaria também os
+  efeitos sonoros e as imagens dos gráficos, que ficam na pasta de dados do
+  jogador. Agora toda carga de disco passa por `app/panda_paths.py`, com
+  teste de guarda.
+- Agachamento deixa de "pular" para cima e para baixo enquanto o jogador
+  continua agachado: eventos repetidos de SQUAT agora seguram a pose.
+- Perda de rastreamento não adianta mais o cronômetro das fases por tempo.
+- A piscada de invulnerabilidade avançava três vezes por quadro.
+- Rótulos longos em Configurações invadiam a coluna da direita.
+- `PlayerState.target_lane` deixa de ser um método enxertado na classe.
+
 ## [1.0.0] — 2026-08-20
 
 Primeira versão. MVP completo conforme o PRD.
