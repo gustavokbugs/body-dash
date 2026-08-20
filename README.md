@@ -17,10 +17,10 @@ máquina e o jogo não precisa de internet.
 
 | | | |
 |---|---|---|
-| ![Menu](docs/screenshots/05-menu.png) | ![Tutorial](docs/screenshots/04-tutorial.png) | ![Debug](docs/screenshots/07-debug.png) |
-| Menu | Tutorial jogável | Modo debug (F3) |
-| ![Histórico](docs/screenshots/10-historico.png) | ![Resultados](docs/screenshots/11-resultados.png) | ![Fases](docs/screenshots/08-fases.png) |
-| Histórico e gráficos | Resultados | Seleção de fase |
+| ![Menu](docs/screenshots/05-menu.png) | ![Tutorial](docs/screenshots/04-tutorial.png) | ![Câmera](docs/screenshots/09-camera.png) |
+| Menu | Tutorial jogável | Seleção de câmera com imagem ao vivo |
+| ![Histórico](docs/screenshots/12-historico.png) | ![Resultados](docs/screenshots/11-resultados.png) | ![Debug](docs/screenshots/07-debug.png) |
+| Histórico e gráficos | Resultados | Modo debug (F3) |
 
 ---
 
@@ -64,6 +64,24 @@ O jogo assume que **você preparou o espaço físico**. Antes de começar:
   visível** (da cabeça aos pés).
 - Prefira luz uniforme, sem uma janela forte atrás de você.
 - Tire tapetes soltos e objetos do caminho.
+
+### Escolher a câmera e conferir o enquadramento
+
+Menu → **Câmera** (também em *Configurações → Escolher câmera...*). A tela
+lista todas as webcams detectadas, marca qual o jogo considera a melhor e
+mostra o **enquadramento ao vivo** com o esqueleto detectado sobreposto —
+use isso para confirmar que você aparece inteiro antes de jogar. A troca
+vale na hora, sem reiniciar o jogo.
+
+Se a lista vier vazia, feche outros programas que estejam usando a webcam e
+clique em *Procurar novamente*.
+
+### A imagem da câmera durante o jogo
+
+Por padrão a imagem aparece em miniatura no **canto inferior direito**, para
+você notar na hora se saiu do quadro. Em *Configurações → Imagem da câmera*
+dá para escolher o tamanho (desligada, pequena, média ou grande), o canto e
+se o esqueleto é desenhado por cima.
 
 ### Movimentos
 
