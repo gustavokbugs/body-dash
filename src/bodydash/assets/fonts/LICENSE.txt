@@ -1,0 +1,13 @@
+DejaVuSans.ttf
+==============
+
+Fonte incluida para garantir que a interface em portugues renderize acentos
+em qualquer maquina, inclusive em instalacoes do Windows sem as fontes
+usuais.
+
+DejaVu Fonts -- Bitstream Vera Fonts Copyright (c) 2003 by Bitstream, Inc.
+Copyright (c) 2006 by Tavmjong Bah. Distribuida sob a licenca livre DejaVu
+(derivada da Bitstream Vera License), que permite uso, copia, modificacao e
+redistribuicao, inclusive comercial.
+
+Texto completo: https://dejavu-fonts.github.io/License.html
