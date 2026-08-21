@@ -140,6 +140,10 @@ class PlayerController:
             return False
         if s.vertical is VerticalState.CROUCHING:
             s._crouch_hold_until = t + C.CROUCH_HOLD_GRACE  # still down
+            # A new SQUAT means the player is down *now*, so an earlier
+            # SQUAT_END (a one-frame blip in the depth signal) must not keep
+            # standing the character up from under them.
+            s._crouch_released = False
             return False
         if t < s._busy_until:
             return False
