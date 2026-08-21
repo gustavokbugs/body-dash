@@ -255,8 +255,23 @@ class BodyDashApp(ShowBase):
     # Camera preview / camera chooser
     # ------------------------------------------------------------------
     def _wants_preview(self) -> bool:
-        """True when *someone* needs the camera image this frame."""
-        return self.settings.camera_preview != "off" or self.settings.debug_mode
+        """True when *someone* needs the camera image right now.
+
+        The picture-in-picture is only one of the consumers: the calibration
+        screen and the camera chooser show the image unconditionally, and the
+        debug overlay draws it too.  Asking the provider to stop keeping
+        frames while any of those is on screen would leave them showing "sem
+        imagem" -- which, for the camera chooser, defeats its whole purpose.
+        """
+        if self.settings.camera_preview != "off" or self.settings.debug_mode:
+            return True
+        return self._screen_camera_view() is not None
+
+    def _screen_camera_view(self):
+        """The camera widget of the current screen, when it is showing."""
+        screen = self.screens.get(self.current_screen or "")
+        view = getattr(screen, "view", None)
+        return view if view is not None and view.visible else None
 
     def apply_camera_preview_settings(self) -> None:
         """Push the current settings into the widgets and the provider."""
@@ -265,11 +280,28 @@ class BodyDashApp(ShowBase):
         self.camera_pip.configure(width=size, corner=self.settings.camera_preview_corner)
         if self.settings.camera_preview == "off":
             self.camera_pip.hide()
+        self._sync_preview_capture()
+        self._sync_pip_visibility()
+
+    def _sync_preview_capture(self) -> None:
+        """Keep the provider's ``keep_preview`` in step with what is on screen.
+
+        Called every frame because the answer changes with the current screen
+        and with F3, neither of which goes through the settings handlers.
+        """
         provider = self.provider
         config = getattr(provider, "config", None)
-        if config is not None and hasattr(config, "keep_preview"):
-            config.keep_preview = self._wants_preview()
-        self._sync_pip_visibility()
+        if config is None or not hasattr(config, "keep_preview"):
+            return
+        wanted = self._wants_preview()
+        if config.keep_preview != wanted:
+            config.keep_preview = wanted
+            if not wanted:
+                # Drop the last frame, otherwise a stale image keeps being
+                # served as if it were live.
+                drop = getattr(provider, "drop_preview", None)
+                if drop is not None:
+                    drop()
 
     def _sync_pip_visibility(self) -> None:
         """The picture-in-picture belongs to gameplay, not to the menus.
@@ -302,13 +334,16 @@ class BodyDashApp(ShowBase):
     def _update_camera_views(self, frame: PoseFrame | None) -> None:
         """Feed every visible camera widget from a single grab."""
         self._sync_pip_visibility()
+        self._sync_preview_capture()
         views = []
         if self.camera_pip.visible:
             views.append(self.camera_pip)
-        screen = self.screens.get(self.current_screen or "")
-        view = getattr(screen, "view", None)
-        if view is not None and view.visible:
-            view.show_skeleton = self.settings.camera_preview_skeleton or self.current_screen == "camera"
+        view = self._screen_camera_view()
+        if view is not None:
+            # The chooser always draws the skeleton: seeing it is the point.
+            view.show_skeleton = (
+                self.current_screen == "camera" or self.settings.camera_preview_skeleton
+            )
             views.append(view)
         if not views:
             return
@@ -651,7 +686,7 @@ class BodyDashApp(ShowBase):
             self._finish_tutorial()
             return
         if self.session is not None:
-            if self.session.state is SessionState.PAUSED:
+            if self.session.state in (SessionState.PAUSED, SessionState.TRACKING_LOST):
                 self.abandon_run()
             else:
                 self.session.pause()

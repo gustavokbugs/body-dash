@@ -127,7 +127,9 @@ class GameSession:
         return self.state in (SessionState.GAME_OVER, SessionState.LEVEL_COMPLETE)
 
     def pause(self) -> None:
-        if self.state is SessionState.RUNNING:
+        # Pausing must also work while the game is frozen waiting for the
+        # camera, otherwise losing tracking makes the run impossible to quit.
+        if self.state in (SessionState.RUNNING, SessionState.TRACKING_LOST):
             self.state = SessionState.PAUSED
 
     def resume(self) -> None:
