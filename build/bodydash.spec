@@ -89,6 +89,64 @@ assets = SRC / "bodydash" / "assets"
 if assets.is_dir():
     datas.append((str(assets), "bodydash/assets"))
 
+# --------------------------------------------------------------------------
+# Trim the payload
+# --------------------------------------------------------------------------
+# collect_all() is deliberately greedy, so it drags in a lot the game never
+# touches: MediaPipe ships the weights for hands, face, iris and segmentation
+# next to the pose ones, OpenCV ships two full copies of ffmpeg for decoding
+# video files (the game only opens a webcam, through DirectShow/MSMF), and
+# Panda3D ships its own ffmpeg, the Cg shader runtime and an importer for
+# model formats the game never loads.
+#
+# The filtering has to happen *after* Analysis: PyInstaller rediscovers these
+# as dependencies of cv2.pyd and libpanda.dll, so anything removed from the
+# input lists simply comes back.  In the post-Analysis TOC the first element
+# is the destination path inside the bundle.
+#
+# Every removal is verified by running the built binary: --selftest executes a
+# real pose inference and --smoke-frames renders the actual game.
+DROP_DATA_PREFIXES = (
+    "mediapipe/modules/hand_landmark",
+    "mediapipe/modules/palm_detection",
+    "mediapipe/modules/face_landmark",
+    "mediapipe/modules/face_detection",
+    "mediapipe/modules/face_geometry",
+    "mediapipe/modules/iris_landmark",
+    "mediapipe/modules/selfie_segmentation",
+    "mediapipe/modules/holistic_landmark",
+    "mediapipe/modules/objectron",
+    "cv2/data",
+)
+
+#: Binaries dropped by file name (prefix match, case-insensitive).
+#
+# Only OpenCV's video-file decoders are removed here.  They are plugins that
+# cv2 loads by name when you open a video file; the game only opens a webcam
+# through DirectShow/MSMF, so they are dead weight (53 MB of it).
+#
+# Panda3D's DLLs are deliberately left alone: dropping avcodec/cg/assimp
+# looks safe by name but breaks `import panda3d.core` outright ("DLL load
+# failed while importing core"), because they are link-time dependencies of
+# libpanda rather than optional plugins.  Found by building without them and
+# running the binary.
+DROP_BINARY_PREFIXES = ("opencv_videoio_ffmpeg",)
+
+
+def _dest(entry) -> str:
+    return str(entry[0]).replace("\\", "/")
+
+
+def _keep_data(entry) -> bool:
+    dest = _dest(entry)
+    return not any(dest.startswith(prefix) for prefix in DROP_DATA_PREFIXES)
+
+
+def _keep_binary(entry) -> bool:
+    name = os.path.basename(_dest(entry)).lower()
+    return not any(name.startswith(prefix) for prefix in DROP_BINARY_PREFIXES)
+
+
 icon = SPEC_DIR / "icon.ico"
 version_file = SPEC_DIR / "version_info.txt"
 
@@ -118,6 +176,12 @@ a = Analysis(
     ],
     noarchive=False,
 )
+
+before = (len(a.datas), len(a.binaries))
+a.datas = [entry for entry in a.datas if _keep_data(entry)]
+a.binaries = [entry for entry in a.binaries if _keep_binary(entry)]
+print(f"[spec] payload podado: datas {before[0]} -> {len(a.datas)}, "
+      f"binaries {before[1]} -> {len(a.binaries)}")
 
 pyz = PYZ(a.pure, a.zipped_data)
 
