@@ -86,6 +86,15 @@ class MediaPipePoseProvider(PoseProvider):
         with self._lock:
             return None if self._preview is None else self._preview.copy()
 
+    def drop_preview(self) -> None:
+        """Forget the last kept frame.
+
+        Without this, switching the preview off leaves the final image in
+        memory and every later reader gets a frozen picture served as live.
+        """
+        with self._lock:
+            self._preview = None
+
     # ------------------------------------------------------------------
     def start(self) -> None:
         if self.running:
