@@ -747,6 +747,27 @@ class SettingsScreen(Screen):
     # -- handlers ------------------------------------------------------
     def on_show(self, **kwargs) -> None:
         W.set_text(self.camera_note, self.app.camera_status_text())
+        # F3 and the camera screen change settings behind this screen's back,
+        # so the controls are re-read on every show instead of being frozen at
+        # construction time.
+        s = self.app.settings
+        for widget, value in (
+            (self.invert_check, s.invert_lateral),
+            (self.running_check, s.running_locomotion),
+            (self.keyboard_check, s.keyboard_fallback),
+            (self.debug_check, s.debug_mode),
+            (self.fullscreen_check, s.fullscreen),
+            (self.skeleton_check, s.camera_preview_skeleton),
+            (self.sfx_check, s.sfx_enabled),
+        ):
+            W.set_checkbox(widget, value)
+        self.preview_menu.set(
+            max(0, list(CAMERA_PREVIEW_SIZES).index(s.camera_preview)), fCommand=0
+        )
+        self.corner_menu.set(
+            max(0, list(CAMERA_PREVIEW_CORNERS).index(s.camera_preview_corner)), fCommand=0
+        )
+        self.volume_slider["value"] = s.sfx_volume
         profile = self.app.profile
         if profile and profile.has_calibration():
             calib = profile.calibration
@@ -889,10 +910,13 @@ class ConfirmDialog(Screen):
         self._return_to = return_to
 
     def _yes(self) -> None:
+        # Act first, then navigate: the destination screen reads the data in
+        # on_show(), so navigating first would repopulate it from the state
+        # the action is about to change.
         callback, self._on_yes = self._on_yes, None
-        self.app.goto(self._return_to)
         if callback:
             callback()
+        self.app.goto(self._return_to)
 
     def _no(self) -> None:
         self._on_yes = None

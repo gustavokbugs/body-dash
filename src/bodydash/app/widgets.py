@@ -146,6 +146,20 @@ def checkbox(parent, text, pos, value, command, scale=0.045):
     )
 
 
+def set_checkbox(widget, value: bool) -> None:
+    """Set a checkbox without firing its command.
+
+    DirectCheckButton keeps the tick in ``indicatorValue`` and only redraws
+    it from ``setIndicatorValue()``, so writing the option alone would leave
+    the box showing the old state.
+    """
+    widget["indicatorValue"] = 1 if value else 0
+    try:
+        widget.setIndicatorValue()
+    except Exception:  # pragma: no cover - depends on the DirectGUI version
+        pass
+
+
 def slider(parent, pos, value, range_=(0.0, 1.0), command=None, scale=0.45):
     return DirectSlider(
         parent=parent,
