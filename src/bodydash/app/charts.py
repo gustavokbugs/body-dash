@@ -7,6 +7,7 @@ re-rendered only when the run history changes.
 
 from __future__ import annotations
 
+import itertools
 import logging
 from datetime import datetime
 from pathlib import Path
@@ -170,14 +171,39 @@ def _format_dates(ax, xs) -> None:
         label.set_horizontalalignment("right")
 
 
+#: Bumped on every render so each batch of charts gets its own file names.
+_render_counter = itertools.count(1)
+
+
 def render_all(runs: list[RunRecord], daily, weights, directory: Path | None = None) -> dict[str, Path]:
-    """Render every chart used by the history screen."""
+    """Render every chart used by the history screen.
+
+    Each call writes to fresh file names.  Panda3D's TexturePool caches
+    textures by path and never re-reads a file that changed on disk, so
+    reusing ``score.png`` would leave the player looking at the previous
+    filter's chart forever.  Older batches are deleted as we go.
+    """
     base = directory or paths.charts_dir()
+    stamp = next(_render_counter)
+    _clean_previous(base, stamp)
+
     out: dict[str, Path] = {}
     for metric in METRICS:
-        path = metric_chart(runs, metric, base / f"{metric}.png")
+        path = metric_chart(runs, metric, base / f"{metric}-{stamp}.png")
         if path:
             out[metric] = path
-    out["activity"] = activity_chart(daily, base / "activity.png")
-    out["weight"] = weight_chart(weights, base / "weight.png")
+    out["activity"] = activity_chart(daily, base / f"activity-{stamp}.png")
+    out["weight"] = weight_chart(weights, base / f"weight-{stamp}.png")
     return out
+
+
+def _clean_previous(base: Path, stamp: int) -> None:
+    """Remove chart images from earlier renders, keeping the folder small."""
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+        for path in base.glob("*.png"):
+            suffix = path.stem.rsplit("-", 1)[-1]
+            if not suffix.isdigit() or int(suffix) < stamp:
+                path.unlink(missing_ok=True)
+    except OSError as exc:  # pragma: no cover - housekeeping only
+        log.debug("nao foi possivel limpar graficos antigos: %s", exc)
