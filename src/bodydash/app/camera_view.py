@@ -100,6 +100,10 @@ class CameraView:
         )
         self.root.hide()
         self._visible = False
+        # Place the placeholder and the label now: without this they sit at
+        # the origin until the first image arrives, so 'sem imagem' lands in
+        # the middle of the screen exactly when there is no camera.
+        self._relayout()
 
     # ------------------------------------------------------------------
     @property
@@ -154,6 +158,9 @@ class CameraView:
 
         if self.show_skeleton:
             self._draw_skeleton(frame)
+        else:
+            # Otherwise the last skeleton stays frozen over a moving image.
+            self._clear_skeleton()
 
     # ------------------------------------------------------------------
     def _upload(self, image: np.ndarray) -> None:
