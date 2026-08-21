@@ -73,7 +73,13 @@ def render_preview(frame: PoseFrame, size=PREVIEW_SIZE) -> np.ndarray:
         if frame.visibility(index) < 0.3:
             continue
         x, y = to_px(index)
-        image[max(0, y - 1): y + 2, max(0, x - 1): x + 2] = (90, 220, 255)
+        # Landmarks routinely leave the frame; clamping only the low end
+        # turns a 3x3 dot into a negative slice that paints half the image.
+        x0, x1 = max(0, x - 1), min(width, x + 2)
+        y0, y1 = max(0, y - 1), min(height, y + 2)
+        if x0 >= x1 or y0 >= y1:
+            continue
+        image[y0:y1, x0:x1] = (90, 220, 255)
     return image
 
 
